@@ -413,10 +413,7 @@
             'DELTA', 'GLORY', 'HONEY', 'IVORY', 'JEWEL', 'LASER', 'MAGIC',
             'NORTH', 'ORBIT', 'PEARL', 'QUEST', 'ROYAL', 'STORM', 'TOWER', 'VALOR',
             'ANGEL', 'BLANK', 'CHARM', 'DEVIL', 'EAGLE', 'FRUIT', 'GIANT', 'HAPPY',
-            'INDEX', 'JOINT', 'KARMA', 'LUNAR', 'METAL', 'NERVE', 'OXIDE', 'PRIDE',
-            'ASDFO', 'JJLEP', 'QWXYZ', 'ZXCVB', 'PLKJH', 'MNBVC', 'WERTY', 'UIOPA',
-            'SDFGH', 'LKJHG', 'TREWQ', 'YUIOP', 'ASDFG', 'ZXBNM', 'QAZWS', 'EDCRF',
-            'VBTGN', 'MJIOP', 'KLPOI', 'NBVCX', 'HGFDS', 'POIUY', 'MNKLJ', 'XSWQA'
+            'INDEX', 'JOINT', 'KARMA', 'LUNAR', 'METAL', 'NERVE', 'OXIDE', 'PRIDE'
         ];
 
         let targetWord = '';
@@ -441,32 +438,51 @@
             document.getElementById('share-btn').style.display = 'none';
         }
 
-        function renderBoard() {
+        function renderBoard(animateLastGuess = false) {
             const board = document.getElementById('board');
-            board.innerHTML = '';
+            
+            // Only clear and re-render if we need to animate, otherwise just update current row
+            if (animateLastGuess || board.children.length === 0) {
+                board.innerHTML = '';
 
-            // Render previous guesses
-            guesses.forEach((guess, rowIndex) => {
-                const isLastGuess = rowIndex === guesses.length - 1;
-                const row = createRow(guess.word.split(''), guess.result, isLastGuess);
-                board.appendChild(row);
-            });
+                // Render previous guesses
+                guesses.forEach((guess, rowIndex) => {
+                    const isLastGuess = rowIndex === guesses.length - 1 && animateLastGuess;
+                    const row = createRow(guess.word.split(''), guess.result, isLastGuess);
+                    board.appendChild(row);
+                });
+            } else {
+                // Just update existing rows up to current guess position
+                while (board.children.length > guesses.length + 1) {
+                    board.removeChild(board.lastChild);
+                }
+            }
 
-            // Render current guess row
+            // Update or create current guess row
+            const currentRowIndex = guesses.length;
             if (!gameOver && guesses.length < MAX_GUESSES) {
                 const currentLetters = currentGuess.split('');
                 while (currentLetters.length < WORD_LENGTH) {
                     currentLetters.push('');
                 }
                 const row = createRow(currentLetters, null, false);
-                board.appendChild(row);
+                
+                if (board.children[currentRowIndex]) {
+                    board.replaceChild(row, board.children[currentRowIndex]);
+                } else {
+                    board.appendChild(row);
+                }
             }
 
             // Render empty rows
             const emptyRows = MAX_GUESSES - guesses.length - (gameOver ? 0 : 1);
-            for (let i = 0; i < emptyRows; i++) {
-                const row = createRow(['', '', '', '', ''], null, false);
-                board.appendChild(row);
+            const currentEmptyRows = board.children.length - guesses.length - (gameOver ? 0 : 1);
+            
+            if (currentEmptyRows < emptyRows) {
+                for (let i = currentEmptyRows; i < emptyRows; i++) {
+                    const row = createRow(['', '', '', '', ''], null, false);
+                    board.appendChild(row);
+                }
             }
         }
 
@@ -563,6 +579,9 @@
             guesses.push({ word: guess, result });
             currentGuess = '';
 
+            // Render with animation
+            renderBoard(true);
+
             // Check if player won
             if (guess === targetWord) {
                 showMessage('🎉 You somehow won! The game failed to cheat properly!');
@@ -586,8 +605,6 @@
                 showMessage(`💀 Game Over! The final word was: ${targetWord} (changed ${wordHistory.length - 1} times)`);
                 endGame();
             }
-
-            renderBoard();
         }
 
         function endGame() {
